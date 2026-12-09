@@ -21,8 +21,9 @@ class BpeTokenizer(json: String) {
     private val byteDecoder = HashMap<Char, Int>(256)
 
     private val pattern: Pattern = Pattern.compile(
-        "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+",
-        Pattern.UNICODE_CHARACTER_CLASS
+        // Sur Android (ICU), \\s et \\p{L} sont déjà Unicode : le flag UNICODE_CHARACTER_CLASS
+        // n'y est pas supporté et ferait planter l'app au démarrage.
+        "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"
     )
 
     init {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette de marque : à ajuster ici pour coller exactement à complexity-ai.fr -->
+    <color name="bg">#0A0C10</color>
+    <color name="surface">#12161D</color>
+    <color name="surface2">#1A1F29</color>
+    <color name="stroke">#252B37</color>
+    <color name="text">#ECEEF2</color>
+    <color name="muted">#8B93A3</color>
+    <color name="accent">#7C8CFF</color>
+    <color name="accent2">#B07CFF</color>
+    <color name="ok">#3DDC97</color>
+</resources>
