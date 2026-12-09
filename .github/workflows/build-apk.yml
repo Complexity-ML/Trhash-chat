@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      # 1) APK léger : le modèle est téléchargé au premier lancement
+      - name: Build APK (light)
+        run: gradle --no-daemon assembleRelease
+      - name: Rename light APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/TrHashChat-light.apk
+
+      # 2) APK complet : le modèle q4f16 est embarqué (hors ligne dès l'installation)
+      - name: Download model into assets
+        run: |
+          curl -L --fail -o app/src/main/assets/model_q4f16.onnx \
+            https://huggingface.co/aethoria-ai/TR-HASH-MoE-200M-160B-SFT/resolve/main/onnx/model_q4f16.onnx
+          ls -la app/src/main/assets
+      - name: Build APK (full)
+        run: gradle --no-daemon assembleRelease
+      - name: Rename full APK
+        run: cp app/build/outputs/apk/release/app-release.apk out/TrHashChat-full.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrHashChat-apks
+          path: out/*.apk
+
+      # Publie les APK dans une Release : téléchargeables directement depuis le téléphone
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: TR-HASH Chat build ${{ github.run_number }}
+          files: out/*.apk
