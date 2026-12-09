@@ -19,4 +19,7 @@ adb shell am force-stop fr.complexityai.trhash
 adb shell am start -n fr.complexityai.trhash/.MainActivity
 sleep 20
 adb exec-out screencap -p > shots/3_accueil.png
+echo "===== LOGCAT APP ====="
+grep -E "TrHash|AndroidRuntime|onnxruntime|fr.complexityai" shots/logcat_full.txt | tail -150
+echo "===== FIN LOGCAT ====="
 exit 0

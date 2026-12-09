@@ -93,6 +93,7 @@ jobs:
           git config user.email "ci-bot@users.noreply.github.com"
           git checkout --orphan ci-shots
           git rm -rf . > /dev/null
+          git clean -fdxq
           cp -r /tmp/s/. .
           git add -A
           git commit -m "Captures émulateur run ${{ github.run_number }}"
