@@ -84,3 +84,16 @@ jobs:
         with:
           name: emulator-screenshots
           path: shots/
+      # Publie aussi les captures sur la branche ci-shots (lisibles sans télécharger d'artefact)
+      - name: Push screenshots to ci-shots branch
+        if: always()
+        run: |
+          mkdir -p /tmp/s && cp -r shots/. /tmp/s/
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout --orphan ci-shots
+          git rm -rf . > /dev/null
+          cp -r /tmp/s/. .
+          git add -A
+          git commit -m "Captures émulateur run ${{ github.run_number }}"
+          git push -f origin ci-shots
