@@ -30,7 +30,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
-import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
@@ -51,7 +50,12 @@ class MainActivity : Activity() {
     private val cCode = Color.parseColor("#C9D1FF")
 
     private val ui = Handler(Looper.getMainLooper())
-    private val worker = Executors.newSingleThreadExecutor()
+    private val worker get() = Engine.worker
+
+    /** Poste sur le thread UI seulement si cet écran est toujours vivant. */
+    private fun post(block: () -> Unit) {
+        ui.post { if (!isFinishing && !isDestroyed) block() }
+    }
 
     private lateinit var statusDot: View
     private lateinit var statusText: TextView
@@ -63,8 +67,8 @@ class MainActivity : Activity() {
     private lateinit var sendBtn: ImageButton
     private lateinit var modeChip: TextView
 
-    private var tokenizer: BpeTokenizer? = null
-    private var model: TrHashModel? = null
+    private val tokenizer: BpeTokenizer? get() = Engine.tokenizer
+    private val model: TrHashModel? get() = Engine.model
     private val turns = ArrayList<Turn>()
     private var generating = false
     private var ready = false
@@ -265,40 +269,46 @@ class MainActivity : Activity() {
     // ---------- modèle ----------
 
     private fun loadModel() {
+        if (Engine.model != null && Engine.tokenizer != null) { onModelReady(); return }
         setStatus("Chargement…", cWarn)
         worker.execute {
             try {
-                val mm = ModelManager(this)
-                val file = mm.ensureModel(
-                    onStatus = { s -> ui.post { setStatus(s, cWarn) } },
-                    onProgress = { done, total ->
-                        ui.post {
-                            progress.visibility = View.VISIBLE
-                            if (total > 0) {
-                                progress.isIndeterminate = false
-                                progress.progress = (done * 1000 / total).toInt()
-                                setStatus("Modèle : ${done / 1_000_000} / ${total / 1_000_000} Mo", cWarn)
-                            } else progress.isIndeterminate = true
+                if (Engine.model == null) {
+                    val mm = ModelManager(applicationContext)
+                    val file = mm.ensureModel(
+                        onStatus = { s -> post { setStatus(s, cWarn) } },
+                        onProgress = { done, total ->
+                            post {
+                                progress.visibility = View.VISIBLE
+                                if (total > 0) {
+                                    progress.isIndeterminate = false
+                                    progress.progress = (done * 1000 / total).toInt()
+                                    setStatus("Modèle : ${done / 1_000_000} / ${total / 1_000_000} Mo", cWarn)
+                                } else progress.isIndeterminate = true
+                            }
                         }
-                    }
-                )
-                ui.post { setStatus("Initialisation…", cWarn); progress.visibility = View.GONE }
-                tokenizer = BpeTokenizer(mm.loadTokenizerJson())
-                model = TrHashModel(file.absolutePath)
-                ui.post {
-                    ready = true
-                    setStatus("Prêt · hors ligne", cOk)
-                    setSendState()
-                    pendingPrompt?.let { pendingPrompt = null; send(it) }
+                    )
+                    post { setStatus("Initialisation…", cWarn); progress.visibility = View.GONE }
+                    Engine.tokenizer = BpeTokenizer(mm.loadTokenizerJson())
+                    Engine.model = TrHashModel(file.absolutePath)
                 }
+                post { onModelReady() }
             } catch (e: Throwable) {
                 android.util.Log.e("TrHash", "Échec du chargement", e)
-                ui.post {
+                post {
                     progress.visibility = View.GONE
                     setStatus("Erreur : ${e.javaClass.simpleName}: ${e.message}", cErr)
                 }
             }
         }
+    }
+
+    private fun onModelReady() {
+        ready = true
+        progress.visibility = View.GONE
+        setStatus("Prêt · hors ligne", cOk)
+        setSendState()
+        pendingPrompt?.let { pendingPrompt = null; send(it) }
     }
 
     private fun newChat() {
@@ -386,7 +396,7 @@ class MainActivity : Activity() {
                     if (!t.endsWith("�")) {
                         shown = t
                         val snap = shown.trimStart()
-                        ui.post { view.text = render(snap, streaming = true); scrollDown() }
+                        post { view.text = render(snap, streaming = true); scrollDown() }
                     }
                     !stop
                 }
@@ -398,7 +408,7 @@ class MainActivity : Activity() {
             val finalText = shown.trim()
             turn.text = finalText
             val err = error
-            ui.post {
+            post {
                 view.text = when {
                     err != null -> render("$finalText\n\n⚠ Erreur : $err", streaming = false)
                     finalText.isEmpty() -> render("(pas de réponse)", streaming = false)
@@ -527,9 +537,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        model?.stopRequested = true
-        worker.shutdown()
-        try { model?.close() } catch (_: Throwable) {}
+        // Le modèle et le thread restent vivants (Engine) ; on arrête juste une génération en cours.
+        if (generating) model?.stopRequested = true
         super.onDestroy()
     }
 
