@@ -4,7 +4,7 @@ set -x
 mkdir -p shots
 adb install -r out/TrHashChat-full.apk
 adb logcat -c
-adb shell am start -n fr.complexityai.trhash/.MainActivity --es autoprompt "Write a Python function that reverses a string."
+adb shell "am start -n fr.complexityai.trhash/.MainActivity --es autoprompt 'Give me three tips to sleep better.'"
 sleep 12
 adb exec-out screencap -p > shots/1_chargement.png
 for i in $(seq 1 30); do
